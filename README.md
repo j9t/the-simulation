@@ -304,20 +304,20 @@ In “Scarcity,” people need about 136% of what the land can regrow at the sta
 * These countries make up for part of the gap through trade, which isn’t part of the model.
 * Only the ratio is based on data. That it follows from a lower resource limit, no growth of that limit, and slower regrowth is an estimate.
 
-* **Settings that shape the start** (like the number of people) restart the simulation. All others take effect immediately.
+* **Settings that shape the start** (like the number of people) take the simulation back to step 0. All others take effect immediately.
 * **Links** contain all changed settings and the seed for chance, so that everyone who opens one sees the same run. Changes during a run are part of the link, but the link applies them from the start.
 * **Comparisons:** After a restart, charts show the previous run in gray.
 * **Export:** _Download report (HTML)_ saves one file that contains everything: milestones (like the first mutiny, or when the population halved), results, charts as SVG, the map as PNG, all settings, changes made during the run, and the data as CSV and JSON. It works offline, and without the website. You can export at any time, also while the simulation is running. The report then shows the step of the export, and links to a replay from the start.
 * **Lines on the map** show who interacts with whom. While the simulation runs, they fade in and out, and only a sample is shown if there are many (but always all mutinies). When paused, the map shows all interactions of the current step.
 * **Borders on the map** show continents (solid lines) and nations (dashed lines), but not regions, which are quarters of nations. By default, people belong to where they were born, not to where they are. _Show borders_ hides the lines.
-* **Long runs:** After 20,000 steps, older steps are combined in charts and exports, to limit memory use. Totals and milestones stay exact, and `steps` in the data tells how many steps a row covers. If single steps take very long, the simulation pauses once, and _Play_ continues it.
-* **Individuals:** Select someone on the map to see who they care about, and what affects their well-being. This pauses the simulation; _Play_ follows them until they die, and shows what they died of.
+* **Long runs:** After 20,000 steps, older steps are combined in charts and exports, to limit memory use. Totals and milestones stay exact, and `steps` in the data tells how many steps a row covers. If single steps take very long, the simulation pauses once, and _Run_ continues it.
+* **Individuals:** Select someone on the map to see who they care about, and what affects their well-being. This pauses the simulation; _Run_ follows them until they die, and shows what they died of.
 
 ### Accessibility
 
 * The map works with the keyboard: Arrow keys select people, and <kbd>Esc</kbd> clears the selection. A slider shows past values in the charts, and the export contains all data.
 * The map moves and flickers, but no spot on it flashes more than three times per second, at any speed and with any settings ([WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html)). For this, it changes at most five times per second, and blends in between. Even so, it can be uncomfortable: Lower the speed, turn off interactions, or pause.
-* If your system is set to reduce motion, the simulation starts paused and without lines.
+* The simulation only runs once you select _Run_, also after a restart. If your system is set to reduce motion, lines are off at first.
 * The map itself has no full text alternative. The results and the details for each person cover what it shows in numbers, but not where people are.
 
 ## Development

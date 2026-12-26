@@ -21,11 +21,15 @@
 		<main>
 			<section class="world" aria-label="World">
 				<div class="controls">
-					<button type="button" data-x-bind="on('click', 'toggle')" data-x-text="running ? 'Pause' : 'Play'">Play</button>
-					<button type="button" class="secondary" data-x-bind="on('click', 'stepOnce')">Step</button>
+					<button type="button" data-x-bind="bindRun" data-x-text="running ? 'Pause' : 'Run'">Run</button>
+					<button type="button" class="secondary" data-x-bind="bindStep">Step</button>
 					<button type="button" class="secondary" data-x-bind="on('click', 'restart')">Restart</button>
 					<button type="button" class="secondary" data-x-bind="on('click', 'reseed')">Restart with new seed</button>
-					<label class="speed">Speed <input type="range" min="1" max="120" data-x-model="speed"></label>
+					<div class="speed">
+						<label for="speed">Speed</label>
+						<input type="range" id="speed" min="1" max="120" data-x-model="speed">
+						<output for="speed" data-x-text="pace"></output>
+					</div>
 				</div>
 				<p class="note"><small>The map moves and flickers. You can lower the speed, turn off interactions, or pause.</small></p>
 				<p class="status">Step <span data-x-text="step"></span> (<span data-x-text="time"></span>). <span role="status" data-x-text="notice"></span></p>
@@ -57,7 +61,7 @@
 				</div>
 				<section class="person" aria-labelledby="person">
 					<h2 id="person">One Person</h2>
-					<p data-x-show="!person">Select someone on the map (with the mouse or arrow keys) to pause, and to see who they care about, and why they’re doing the way they are.</p>
+					<p data-x-show="!person">Select someone on the map (with the mouse or arrow keys) to see who they care about, and why they’re doing the way they are. This pauses the simulation.</p>
 					<template data-x-if="person">
 						<div>
 							<p data-x-show="person.death"><strong data-x-text="person.death"></strong> This is how they were doing at the end:</p>
