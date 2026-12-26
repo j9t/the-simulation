@@ -65,6 +65,7 @@ const simulation = () => ({
   charts,
   copied: false,
   expanded: false,
+  extinct: false,
   groups: groups.map((group) => ({ ...group, settings: settings.filter((setting) => setting.group === group.key) })),
   hovered: null,
   leanings,
@@ -77,7 +78,7 @@ const simulation = () => ({
   running: false,
   showBorders: true,
   showInteractions: true,
-  speed: 20,
+  speed: 10,
   step: 0,
   values: { ...defaults },
   version: VERSION,
@@ -90,9 +91,7 @@ const simulation = () => ({
     window.addEventListener('resize', () => this.refresh());
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.refresh());
     for (const key of ['showBorders', 'showInteractions', 'view']) this.$watch(key, () => this.refresh());
-    const isMotionReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.running = !isMotionReduced;
-    this.showInteractions = !isMotionReduced;
+    this.showInteractions = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Charts don’t exist until Alpine has rendered them
     this.$nextTick(() => {
       this.refresh();
@@ -281,9 +280,27 @@ const simulation = () => ({
     }
   },
 
+  bindRun: {
+    'data-x-bind:disabled'() {
+      return this.extinct;
+    },
+    'data-x-on:click'() {
+      this.toggle();
+    }
+  },
+
   bindScale: {
     'data-x-bind:data-view'() {
       return this.view;
+    }
+  },
+
+  bindStep: {
+    'data-x-bind:disabled'() {
+      return this.extinct;
+    },
+    'data-x-on:click'() {
+      this.stepOnce();
     }
   },
 
@@ -311,6 +328,11 @@ const simulation = () => ({
 
   on(type, method) {
     return { [`data-x-on:${type}`]: () => this[method]() };
+  },
+
+  get pace() {
+    const speed = Number(this.speed);
+    return `${speed} ${speed === 1 ? 'step' : 'steps'} per second`;
   },
 
   get time() {
@@ -398,8 +420,10 @@ const simulation = () => ({
     slowSteps = 0;
     isSlowAccepted = false;
     this.altered = false;
+    this.behind = false;
     this.hovered = null;
     this.overloaded = false;
+    this.running = false;
     this.refresh();
   },
 
@@ -431,7 +455,7 @@ const simulation = () => ({
   // Pauses once per run, so that people can still decide to go on
   pauseIfTooSlow(duration) {
     slowSteps = duration > MILLISECONDS_PER_STEP ? slowSteps + 1 : 0;
-    if (isSlowAccepted || slowSteps < STEPS_TOO_SLOW) return;
+    if (!this.running || isSlowAccepted || slowSteps < STEPS_TOO_SLOW) return;
     this.toggle();
     this.behind = false;
     this.overloaded = true;
@@ -463,6 +487,7 @@ const simulation = () => ({
 
   advance() {
     world.step();
+    if (!world.people.length) this.running = false;
     const { interactions } = world;
     // Where lines would pile up, only a sample is kept (but all mutinies are)
     const every = Math.ceil(interactions.length * this.countFading() / MAX_LINES);
@@ -542,14 +567,14 @@ const simulation = () => ({
       if (!this.running) due = 0;
       const start = performance.now();
       let stepped = false;
-      while (this.running && due >= 1 && world.people.length && performance.now() - start < MILLISECONDS_PER_FRAME) {
+      while (this.running && due >= 1 && performance.now() - start < MILLISECONDS_PER_FRAME) {
         const begun = performance.now();
         this.advance();
         this.pauseIfTooSlow(performance.now() - begun);
         due--;
         stepped = true;
       }
-      const isBehind = this.running && due >= 1 && world.people.length > 0;
+      const isBehind = this.running && due >= 1;
       // Limited per frame, so that returning from a background tab doesn’t count
       turning = isBehind === this.behind ? 0 : turning + Math.min(passed, 100);
       if (turning >= MILLISECONDS_BEHIND) this.behind = isBehind;
@@ -572,6 +597,7 @@ const simulation = () => ({
 
   refresh() {
     this.step = world.time;
+    this.extinct = !world.people.length;
     this.notice = this.describeNotice();
     const isKnownDead = Boolean(this.person?.death);
     this.person = this.describePerson();
@@ -588,8 +614,9 @@ const simulation = () => ({
 
   describeNotice() {
     const parts = [];
-    if (!world.people.length) parts.push('Everyone died. Change something, and restart.');
-    if (this.overloaded) parts.push('Paused, as single steps take very long with this world on your device. Play to continue anyway, or restart with a smaller grid or fewer people.');
+    if (!world.time) parts.push('Ready to run with the current settings.');
+    if (this.extinct) parts.push('Everyone died. Change something, and restart.');
+    if (this.overloaded) parts.push('Paused, as single steps take very long with this world on your device. Run to continue anyway, or restart with a smaller grid or fewer people.');
     if (this.behind) parts.push('Your device can’t keep up with this speed and world, so the simulation runs as fast as it can.');
     if (this.altered) parts.push('You changed settings during this run. Restart to see what your link shows.');
     if (this.versionLink !== VERSION) parts.push(`This link was made with model ${this.versionLink}, so results may differ.`);

@@ -68,7 +68,7 @@ describe('Build', () => {
     before(async () => {
       server = await preview({ base: '/a-simulation/', logLevel: 'silent', preview: { port: 0 } });
       browser = await chromium.launch({ channel: 'chrome' });
-      // With reduced motion, the simulation starts paused
+      // With reduced motion, lines are off at first
       page = await browser.newPage({ reducedMotion: 'reduce' });
       page.setDefaultTimeout(10_000);
       page.on('pageerror', (err) => problems.push(err.message));
@@ -88,6 +88,26 @@ describe('Build', () => {
       const step = Number(document.querySelector('.status span').textContent);
       return step >= from && step <= to;
     }, [min, max]);
+
+    test('Runs only when asked to, also after opening another link', async () => {
+      const own = await browser.newPage({ reducedMotion: 'no-preference' });
+      const readStep = () => own.locator('.status span').first().textContent();
+      const run = own.getByRole('button', { name: 'Run', exact: true });
+      await own.goto(`${server.resolvedUrls.local[0]}#seed=7`);
+      await run.waitFor();
+      // Long enough for several steps at the default speed
+      await own.waitForTimeout(500);
+      assert.strictEqual(await readStep(), '0');
+      await run.click();
+      await own.waitForFunction(() => Number(document.querySelector('.status span').textContent) > 0);
+      await own.evaluate(() => {
+        window.location.hash = 'seed=8';
+      });
+      await run.waitFor();
+      await own.waitForTimeout(500);
+      assert.strictEqual(await readStep(), '0');
+      await own.close();
+    });
 
     test('Restores settings from a link', async () => {
       assert.strictEqual(await page.locator('#seed').inputValue(), '7');
@@ -121,12 +141,60 @@ describe('Build', () => {
       await page.getByRole('button', { name: 'Expand all' }).waitFor();
     });
 
-    test('Steps, plays, and pauses', async () => {
+    test('Steps, runs, and pauses', async () => {
       await page.getByRole('button', { name: 'Step', exact: true }).click();
       await waitForStep(1, 1);
-      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
       await waitForStep(6);
       await page.getByRole('button', { name: 'Pause', exact: true }).click();
+    });
+
+    test('Waits after restarts, and tells that the next run uses the current settings', async () => {
+      const own = await browser.newPage({ reducedMotion: 'reduce' });
+      own.setDefaultTimeout(10_000);
+      await own.goto(server.resolvedUrls.local[0]);
+      const run = own.getByRole('button', { name: 'Run', exact: true });
+      const notice = own.getByText('Ready to run with the current settings.');
+      const restarts = [
+        () => own.locator('#population').fill('200'),
+        () => own.locator('#preset').selectOption('tribes'),
+        () => own.getByRole('button', { name: 'Reset all' }).click(),
+        () => own.getByRole('button', { name: 'Restart with new seed' }).click(),
+        () => own.getByRole('button', { name: 'Restart', exact: true }).click()
+      ];
+      for (const restart of restarts) {
+        await run.click();
+        await notice.waitFor({ state: 'detached' });
+        await restart();
+        await run.waitFor();
+        await notice.waitFor();
+        assert.strictEqual(await own.locator('.status span').first().textContent(), '0');
+      }
+      await own.close();
+    });
+
+    test('Ends the run when everyone died, until a restart', async () => {
+      const own = await browser.newPage({ reducedMotion: 'reduce' });
+      await own.goto(`${server.resolvedUrls.local[0]}#regrowth=0&births=0&population=20`);
+      const run = own.getByRole('button', { name: 'Run', exact: true });
+      const step = own.getByRole('button', { name: 'Step', exact: true });
+      await own.locator('.speed input').fill('120');
+      await run.click();
+      await own.getByText('Everyone died.').waitFor({ timeout: 20_000 });
+      await run.waitFor();
+      assert.deepStrictEqual([await run.isDisabled(), await step.isDisabled()], [true, true]);
+      await own.getByRole('button', { name: 'Restart', exact: true }).click();
+      await own.getByText('Ready to run').waitFor();
+      assert.deepStrictEqual([await run.isDisabled(), await step.isDisabled()], [false, false]);
+      await own.close();
+    });
+
+    test('Shows the speed', async () => {
+      const speed = page.locator('.speed');
+      assert.match(await speed.innerText(), /10 steps per second/);
+      await speed.locator('input').fill('1');
+      await speed.getByText('1 step per second', { exact: true }).waitFor();
+      await speed.locator('input').fill('10');
     });
 
     test('Shows births and deaths with the population', async () => {
@@ -185,7 +253,7 @@ describe('Build', () => {
       const session = await slow.context().newCDPSession(slow);
       await session.send('Emulation.setCPUThrottlingRate', { rate: 10 });
       await slow.locator('.speed input').fill('120');
-      await slow.getByRole('button', { name: 'Play', exact: true }).click();
+      await slow.getByRole('button', { name: 'Run', exact: true }).click();
       await slow.getByText('Your device can’t keep up').waitFor({ timeout: 20_000 });
       await slow.close();
     });
@@ -195,15 +263,15 @@ describe('Build', () => {
       await slow.goto(`${server.resolvedUrls.local[0]}#size=96&population=1000&contactRange=10&vision=10&adulthood=0&birthCost=0&birthRate=20&need=0.1`);
       const session = await slow.context().newCDPSession(slow);
       await session.send('Emulation.setCPUThrottlingRate', { rate: 10 });
-      const play = slow.getByRole('button', { name: 'Play', exact: true });
+      const run = slow.getByRole('button', { name: 'Run', exact: true });
       const notice = slow.getByText('Paused, as single steps take very long');
-      await play.click();
+      await run.click();
       await notice.waitFor({ timeout: 30_000 });
       const step = Number(await slow.locator('.status span').first().textContent());
-      await play.click();
+      await run.click();
       await slow.waitForFunction((from) => Number(document.querySelector('.status span').textContent) >= from + 4, step, { timeout: 30_000 });
       assert.strictEqual(await notice.count(), 0);
-      assert.strictEqual(await play.count(), 0);
+      assert.strictEqual(await run.count(), 0);
       await slow.close();
     });
 
@@ -226,15 +294,15 @@ describe('Build', () => {
 
     test('Pauses to show a person, and keeps them after their death', async () => {
       await page.getByRole('button', { name: 'Restart', exact: true }).click();
-      await page.getByRole('button', { name: 'Play', exact: true }).click();
+      await page.getByRole('button', { name: 'Run', exact: true }).click();
       await page.getByRole('button', { name: 'Select a random person' }).click();
-      const play = page.getByRole('button', { name: 'Play', exact: true });
-      await play.waitFor();
+      const run = page.getByRole('button', { name: 'Run', exact: true });
+      await run.waitFor();
       const panel = page.locator('.person');
       assert.match(await panel.innerText(), /Circle of care:/);
       assert.doesNotMatch(await panel.innerText(), /Died of/);
       await page.getByLabel('Speed', { exact: true }).fill('120');
-      await play.click();
+      await run.click();
       await panel.getByText(/^Died of (old age|hunger) after (about \d+ years?|less than a year)\.$/).waitFor();
       assert.match(await panel.innerText(), /Circle of care:/);
       assert.match(await page.locator('[role=status].hidden').textContent(), /^Died of/);
