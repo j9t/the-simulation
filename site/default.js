@@ -487,7 +487,10 @@ const simulation = () => ({
 
   advance() {
     world.step();
-    if (!world.people.length) this.running = false;
+    if (!world.people.length) {
+      this.behind = false;
+      this.running = false;
+    }
     const { interactions } = world;
     // Where lines would pile up, only a sample is kept (but all mutinies are)
     const every = Math.ceil(interactions.length * this.countFading() / MAX_LINES);
@@ -614,7 +617,7 @@ const simulation = () => ({
 
   describeNotice() {
     const parts = [];
-    if (!world.time) parts.push('Ready to run with the current settings.');
+    if (!world.time && !this.running) parts.push('Ready to run with the current settings.');
     if (this.extinct) parts.push('Everyone died. Change something, and restart.');
     if (this.overloaded) parts.push('Paused, as single steps take very long with this world on your device. Run to continue anyway, or restart with a smaller grid or fewer people.');
     if (this.behind) parts.push('Your device can’t keep up with this speed and world, so the simulation runs as fast as it can.');

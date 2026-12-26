@@ -162,13 +162,17 @@ describe('Build', () => {
         () => own.getByRole('button', { name: 'Restart with new seed' }).click(),
         () => own.getByRole('button', { name: 'Restart', exact: true }).click()
       ];
+      const readStep = () => own.locator('.status span').first().textContent();
+      // Leaves a second until the first step
+      await own.locator('#speed').fill('1');
       for (const restart of restarts) {
         await run.click();
         await notice.waitFor({ state: 'detached' });
+        assert.strictEqual(await readStep(), '0');
         await restart();
         await run.waitFor();
         await notice.waitFor();
-        assert.strictEqual(await own.locator('.status span').first().textContent(), '0');
+        assert.strictEqual(await readStep(), '0');
       }
       await own.close();
     });
